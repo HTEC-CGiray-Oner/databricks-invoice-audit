@@ -31,6 +31,39 @@ All data is simulated: three fictional carriers, seven invoices, one contract an
 
 `data_gen/out/` (the generated files and answer keys) is not committed; `python data_gen/generate.py` recreates it.
 
+## How the Genie Agent was curated
+
+The Genie Agent is configured as code: `src/agents/genie_space.py build` writes
+[genie_space.json](src/agents/genie_space.json), and `update` pushes it to the Agent. The curation follows the
+platform's layers, kept general rather than shaped by the cases it missed:
+
+| Layer | What it holds | File |
+|---|---|---|
+| Tables | 10 tables: the shipper's 7 source tables and 3 gold tables | [genie_space.json](src/agents/genie_space.json) |
+| Unity Catalog metadata | table comments that say which data is authoritative and which is an unchecked draft, 60+ column comments, informational keys (5 primary, 4 foreign) | [04_semantics.sql](src/setup/04_semantics.sql) |
+| Trusted functions | the custom agent's 7 tools as Unity Catalog table functions with the same logic: `class_lines`, `container_story`, `invoice_lines`, `carrier_terms`, `kb_search`, `value_map_search`, `related_classes` | [genie_functions.sql](src/agents/genie_functions.sql) |
+| Example SQL | 7 question and SQL pairs that call those functions, for example "Which contract terms applied to a carrier's charge on a date?" | [genie_space.py](src/agents/genie_space.py) |
+| Join specs | 7 joins between the tables, so the Agent does not guess keys | [genie_space.py](src/agents/genie_space.py) |
+| Instructions | 40 lines: the task, the constraints (advisory only, never assign fault, never cite a rejected rule), what each table means, and a paragraph to prefer the trusted functions | [genie_instructions.md](src/agents/genie_instructions.md) |
+| Sample questions | 3 starters shown to people, for example "Which approved knowledge base entry explains this difference?" | [genie_space.py](src/agents/genie_space.py) |
+
+Left out on purpose: metric views and SQL snippets (the audit decides charges, not totals, so they would only widen
+the sources) and certification (authority is stated in the comments instead).
+
+What it changed, on the same 9 open cases ([STATUS.md](STATUS.md), 2026-12-03):
+
+| | Before curation | After curation |
+|---|---|---|
+| Right | 7 of 9 | 7 of 9 |
+| Wrong | 2 (dispute rules a person might approve) | 0 |
+| Left to a person | 0 | 2 |
+
+The trusted functions were used in 26 of 53 queries. Curation made the Agent safer rather than more accurate: it
+stopped proposing wrong rules and handed what it could not prove to a person, the better way to fail in an audit.
+
+To set it up: `python genie_space.py functions` (creates the functions), then `build`, `validate` (runs `EXPLAIN` on
+every example query), `create` and `tag` (puts the Agent in the Ontology domain).
+
 ## Running it
 
 Deploy with the Databricks CLI from this folder: `databricks bundle deploy` (dev is the default target), then run
