@@ -1,0 +1,38 @@
+# The review app (src/app): a person reviews the kept agent design's verdicts and proposals, edits and approves or
+# rejects them; approvals go to value_map / knowledge_base for the next audit run.
+# Reads and writes run as the signed-in reviewer (user authorization, scope sql); only starting the audit job runs
+# as the app's service principal, which gets CAN_USE on the warehouse and CAN_MANAGE_RUN on that one job.
+# Asking Genie for a second opinion starts logistics_agents_job (design=genie, one class) the same way.
+# An app is billed while its compute runs: stop it when nobody reviews (databricks apps stop <name>).
+resources:
+  apps:
+    logistics_review:
+      name: ${var.app_name}
+      description: Review and approve the audit agents' proposals into the knowledge base
+      source_code_path: ../src/app
+      config:                       # instead of an app.yaml, so the schema follows the target
+        command: ["streamlit", "run", "app.py"]
+        env:
+          - name: DATABRICKS_WAREHOUSE_ID
+            value_from: sql-warehouse
+          - name: AUDIT_JOB_ID
+            value_from: audit-job
+          - name: AGENTS_JOB_ID
+            value_from: agents-job
+          - name: LOGISTICS_SCHEMA
+            value: ${var.catalog}.${var.schema}
+      user_api_scopes:
+        - sql
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+        - name: audit-job
+          job:
+            id: ${resources.jobs.logistics_audit_job.id}
+            permission: CAN_MANAGE_RUN
+        - name: agents-job              # the Genie second opinion on one class
+          job:
+            id: ${resources.jobs.logistics_agents_job.id}
+            permission: CAN_MANAGE_RUN

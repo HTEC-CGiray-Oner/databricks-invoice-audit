@@ -1,0 +1,68 @@
+# Bundle for the ocean freight invoice audit case (DESIGN.md).
+# Deploy with: databricks bundle deploy -p <profile> (dev is the default target); the profile sets the workspace.
+#
+# Separate from other projects' bundles in this repo: own schema, own volume, own bundle folder.
+# Deployed and run by hand with your own login: no service principals, no run_as, no schedules.
+# Every resource carries the tag project=logistics_case, so billing separates this case's DBU.
+bundle:
+  name: ws_cihan_giray_oner_logistics
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Shared catalog for all members
+    default: poc_workspace
+  schema:
+    description: This case's own schema, so its tables never mix with other projects'
+    default: sbx_cihan_giray_oner_logistics
+  warehouse_id:
+    description: SQL warehouse the judge and review SQL tasks run on (not the Retail Demo Warehouse, which is for queries)
+    default: 75c91e4a5d3122e2
+  app_name:
+    description: The review app's name (30 characters at most, lowercase, hyphens); prod overrides it
+    default: audit-review-${workspace.current_user.domain_friendly_name}
+
+# The schema itself is created once by hand (CREATE SCHEMA): a bundle-managed
+# schema would get development mode's dev_<user>_ prefix.
+resources:
+  volumes:
+    carrier_documents:
+      catalog_name: ${var.catalog}
+      schema_name: ${var.schema}
+      name: carrier_documents
+      comment: Carrier invoice PDFs and the contract PDF (synthetic)
+
+targets:
+  dev:
+    default: true
+    mode: development
+    presets:
+      tags:
+        project: logistics_case
+
+  # Deploy with: databricks bundle deploy -t prod
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      schema: sbx_cihan_giray_oner_logistics_prod
+      app_name: freight-audit-review
+    presets:
+      tags:
+        project: logistics_case
+    permissions:
+      - user_name: ${workspace.current_user.userName}
+        level: CAN_MANAGE
+    resources:
+      jobs:
+        logistics_audit_job:      # the target permissions above would drop the review app's right to start it
+          permissions:
+            - level: CAN_MANAGE_RUN
+              service_principal_name: ${resources.apps.logistics_review.service_principal_client_id}
+        logistics_agents_job:     # the same, for the Genie second opinion
+          permissions:
+            - level: CAN_MANAGE_RUN
+              service_principal_name: ${resources.apps.logistics_review.service_principal_client_id}

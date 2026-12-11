@@ -1,0 +1,27 @@
+# Rebuilds the Knowledge Pages after an approval: when a person approves a knowledge base entry (a new cause Page)
+# or a value map row (a new synonym on the item's concept Page, a new line on the Value map Page).
+# Trigger: a change to either table. In the dev target, development mode keeps it PAUSED: run it by hand
+# (databricks bundle run logistics_pages_job). No AI: two table reads and the Pages API.
+resources:
+  jobs:
+    logistics_pages_job:
+      name: logistics_pages_job
+      trigger:
+        table_update:
+          condition: ANY_UPDATED
+          table_names:
+            - ${var.catalog}.${var.schema}.knowledge_base
+            - ${var.catalog}.${var.schema}.value_map
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: sync_pages
+          spark_python_task:
+            python_file: ../src/ontology/pages.py
+            parameters: ["sync"]
+          environment_key: default
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+      tags:
+        project: logistics_case

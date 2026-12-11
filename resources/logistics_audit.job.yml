@@ -1,0 +1,66 @@
+# Starts when a new file lands in the inbox: the pipeline, then the judge on the new class table, then the judge's
+# proposals into the review table. Each task starts only when the one before it succeeded.
+# In the dev target, development mode keeps the trigger PAUSED: runs are started by hand
+# (databricks bundle run logistics_audit_job). The agent tasks come after propose_for_review.
+# The judge tasks are SQL files (src/judge, src/review) run on the warehouse; each file's statements run in order.
+resources:
+  jobs:
+    logistics_audit_job:
+      name: logistics_audit_job
+      trigger:
+        file_arrival:
+          url: /Volumes/${var.catalog}/${var.schema}/carrier_documents/inbox/
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: sync_sources          # views of the approved outside sources (DESIGN.md 7; no AI)
+          spark_python_task:
+            python_file: ../src/review/sources.py
+            parameters: ["sync"]
+          environment_key: sources
+
+        - task_key: pipeline
+          depends_on: [{task_key: sync_sources}]
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.logistics_audit.id}
+
+        - task_key: class_text            # each class described in words (no AI)
+          depends_on: [{task_key: pipeline}]
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: {path: ../src/judge/01_class_text.sql}
+
+        - task_key: vectors               # embeddings of new or changed texts only
+          depends_on: [{task_key: class_text}]
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: {path: ../src/judge/02_vectors.sql}
+
+        - task_key: class_evidence        # candidates and sample lines per class (no AI)
+          depends_on: [{task_key: vectors}]
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: {path: ../src/judge/03_class_evidence.sql}
+
+        - task_key: judge                 # one ai_query per class and judge kind; a new run_id each time
+          depends_on: [{task_key: class_evidence}]
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: {path: ../src/judge/04_judge.sql}
+
+        - task_key: judge_outcome         # one outcome per class from the latest judge run (no AI)
+          depends_on: [{task_key: judge}]
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: {path: ../src/judge/05_judge_outcome.sql}
+
+        - task_key: propose_for_review    # the judge's value map proposals into the review table (no AI)
+          depends_on: [{task_key: judge_outcome}]
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: {path: ../src/review/01_proposals.sql}
+      environments:
+        - environment_key: sources
+          spec:
+            environment_version: "4"
+      tags:
+        project: logistics_case

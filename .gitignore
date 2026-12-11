@@ -1,0 +1,8 @@
+.databricks/
+__pycache__/
+*.pyc
+.venv/
+data_gen/out/
+src/agents/genie_space_id.txt
+src/ontology/domain_id.txt
+src/ontology/page_ids.json

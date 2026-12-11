@@ -1,0 +1,19 @@
+# The freight audit pipeline (DESIGN.md): bronze (Auto Loader, documents parsed once), silver (one row per charge
+# line), gold (expected side, matching, differences, classes). Serverless, triggered by the job below, never
+# continuous. Reads the shipper tables and the person-approved contract_terms from the same schema.
+resources:
+  pipelines:
+    logistics_audit:
+      name: logistics_audit
+      catalog: ${var.catalog}
+      schema: ${var.schema}
+      serverless: true
+      channel: CURRENT
+      root_path: ../src/pipeline
+      libraries:
+        - glob:
+            include: ../src/pipeline/**
+      configuration:
+        logistics.volume: /Volumes/${var.catalog}/${var.schema}/carrier_documents
+      tags:
+        project: logistics_case

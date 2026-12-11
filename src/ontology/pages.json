@@ -1,0 +1,349 @@
+[
+ {
+  "key": "hub",
+  "display_name": "How a carrier invoice is audited",
+  "description": "The four verdicts a class of differences can get, the order to decide in, and when a charge is accepted or disputed.",
+  "synonyms": [
+   "audit an invoice",
+   "why is this charge different",
+   "explain a difference",
+   "freight audit",
+   "invoice check",
+   "verdict"
+  ],
+  "body": "Each carrier invoice line is compared with the charge the shipper expects from its own data: the booking, the container events and the approved contract terms. Differences that look the same are grouped into a **difference class** (`poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes`), and every class gets exactly one verdict, resting on evidence seen in query results.\n\n## The four verdicts\n- **Known cause:** an approved knowledge-base entry explains the class; name the entry. Its action says whether the charge is **accepted** or **disputed** with the carrier.\n- **New value mapping:** the carrier's wording or code means exactly one item or code we already have, and the value map lacks it; name our item or code.\n- **New knowledge-base entry:** no entry applies, but a systematic rule explains the class; describe it so a person can approve it.\n- **Cannot explain:** nothing seen explains it; a person decides.\n\n## Decide in this order\n1. Read the class row: scope (row presence, unmapped wording or field value), carrier, charge item, values, counts, money at stake.\n2. Row presence (expected only, billed only, duplicate, orphan): compare the class with matched charges; check the events and the contract.\n3. Unmapped wording: which expected charge on the same container is uncovered (`paired_expected_items`)? Does the wording mean that item, judged by the item's definition and the container's events?\n4. Field values: does an approved entry's rule match the values in full? A similar title or the same item alone is not enough.\n5. A few scattered findings with unrelated values: cannot explain.\n\n## Never\n- Assign fault from a difference alone: incomplete data on our side (for example a missing event) is a reason to say *cannot explain*, not to dispute.\n- Cite a rejected entry.\n\nSee the concept Pages for the terms and one Page per approved known cause."
+ },
+ {
+  "key": "concept_class",
+  "display_name": "Difference class",
+  "description": "A group of differences that look the same, the unit that gets a verdict.",
+  "synonyms": [
+   "class",
+   "difference pattern",
+   "class_id",
+   "finding"
+  ],
+  "body": "A difference class groups invoice lines that differ from what the shipper expects in the same way: the same kind of missing or extra charge, the same carrier wording that is not mapped yet, or the same field differing for the same carrier and charge item.\n\n- Classes: `poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes` (one row per class: `scope_level`, `category`, `carrier_id`, `item`, `field_name`, `expected_value` / `billed_value`, `finding_count`, `amount_at_stake`, `matched_count`, samples).\n- Findings: `poc_workspace.sbx_cihan_giray_oner_logistics.gold_differences` (one row per line or expected charge).\n- `matched_count` is the population of matched charges of the same carrier and item: an explanation must not also describe them."
+ },
+ {
+  "key": "concept_sides",
+  "display_name": "Expected and billed charges",
+  "description": "The two sides of the comparison: what the shipper expects, and what the carrier billed.",
+  "synonyms": [
+   "expected",
+   "billed",
+   "invoice line",
+   "expected charge",
+   "two sides"
+  ],
+  "body": "- **Expected** (`poc_workspace.sbx_cihan_giray_oner_logistics.gold_expected_charges`): computed by the shipper from its own data, never read from a carrier document: bookings (`poc_workspace.sbx_cihan_giray_oner_logistics.bookings`), container events (`poc_workspace.sbx_cihan_giray_oner_logistics.container_events`) and the approved contract terms (`poc_workspace.sbx_cihan_giray_oner_logistics.contract_terms`). One uniform rule for every carrier: calendar days, free time from the day after discharge or gate-out, the flat or first-tier rate.\n- **Billed** (`poc_workspace.sbx_cihan_giray_oner_logistics.gold_billed_charges`): the carrier's invoice lines, read from PDFs, scans or XML e-invoices, with the carrier's wording mapped to a charge item by the value map.\n\nKeys: container + charge item; bill of lading + charge item for charges billed per bill of lading."
+ },
+ {
+  "key": "concept_demurrage",
+  "display_name": "Demurrage",
+  "description": "Charge for a full container kept inside the port terminal after its free time.",
+  "synonyms": [
+   "DEM",
+   "demurrage",
+   "terminal storage",
+   "inside the terminal"
+  ],
+  "body": "**Demurrage** is charged per day for a **full container still inside the discharge terminal** after its free time: counted from discharge until the full container leaves the terminal (gate-out full).\n\nNot to be confused with **detention**, which runs **after** gate-out, while the container is outside the terminal with the customer. The container's events tell which applies: days between discharge and gate-out are demurrage days; days between gate-out and empty return are detention days."
+ },
+ {
+  "key": "concept_detention",
+  "display_name": "Detention",
+  "description": "Charge for a container kept outside the terminal, with the customer, after its free time.",
+  "synonyms": [
+   "DET",
+   "detention",
+   "outside the terminal",
+   "container use"
+  ],
+  "body": "**Detention** is charged per day for a container kept **outside the terminal** after its free time: counted from full gate-out until the empty container is returned to the depot.\n\nNot to be confused with **demurrage**, which runs **before** gate-out, while the full container is inside the terminal. The container's events tell which applies."
+ },
+ {
+  "key": "concept_free_time",
+  "display_name": "Free time and chargeable days",
+  "description": "The days without demurrage or detention, and how chargeable days are counted.",
+  "synonyms": [
+   "free time",
+   "free days",
+   "chargeable day",
+   "day count"
+  ],
+  "body": "Free time is the number of calendar days with no demurrage or detention, set per carrier and container type in the contract (`poc_workspace.sbx_cihan_giray_oner_logistics.contract_terms`, `free_days`). The contract's general rule: free time starts the day after discharge (demurrage) or after full gate-out (detention); the day of gate-out or empty return counts as a chargeable day. A Carrier Schedule may state an exception, and a carrier's public tariff applies only where the contract is silent."
+ },
+ {
+  "key": "concept_charges",
+  "display_name": "Freight and surcharge items",
+  "description": "Ocean freight, bunker adjustment factor, EU emissions surcharge and the other per-container charges.",
+  "synonyms": [
+   "BOF",
+   "ocean freight",
+   "BAF",
+   "bunker",
+   "LSS",
+   "ETS",
+   "emissions surcharge",
+   "surcharge",
+   "ETS SURCHARGE",
+   "EMISSIONS SURCHARGE (EU ETS)",
+   "FRET MARITIME / OCEAN FREIGHT",
+   "BUNKER ADJUSTMENT FACTOR",
+   "EU ETS ZUSCHLAG",
+   "PORT CONGESTION SURCHARGE",
+   "SEEFRACHT / OCEAN FREIGHT"
+  ],
+  "body": "Charge items are defined in the charge catalogue (`poc_workspace.sbx_cihan_giray_oner_logistics.charge_catalogue`); only items the contract lists are payable.\n- **BOF** basic ocean freight, per container, fixed for the contract term.\n- **BAF** bunker adjustment factor, per container, revised each quarter; the low sulphur surcharge (**LSS**) is included in it and never billed separately.\n- **ETS** EU emissions surcharge, per container, revised each quarter.\n- **CAF** currency adjustment factor: not applicable to the EUR contracts.\n- Any other surcharge (peak season, congestion, emergency) is payable only if agreed in writing beforehand."
+ },
+ {
+  "key": "concept_local_charges",
+  "display_name": "Local charges at the port of discharge",
+  "description": "Terminal handling, port security and the documentation fee.",
+  "synonyms": [
+   "THC",
+   "terminal handling",
+   "ISPS",
+   "security fee",
+   "DOF",
+   "documentation fee",
+   "local charges",
+   "TERMINAL HANDLING CHARGE",
+   "ISPS SECURITY FEE",
+   "DOKUMENTENGEBUEHR",
+   "ISPS-GEBUEHR",
+   "THC DESTINATION"
+  ],
+  "body": "- **THC** destination terminal handling, per container, at the rate valid on the date of discharge (`valid_from` / `valid_to` in `poc_workspace.sbx_cihan_giray_oner_logistics.contract_terms`).\n- **ISPS** port security fee, per container.\n- **DOF** documentation fee, **per bill of lading**, not per container."
+ },
+ {
+  "key": "concept_keys",
+  "display_name": "Bill of lading and container number",
+  "description": "The identifiers that pair a billed line with an expected charge.",
+  "synonyms": [
+   "bill of lading",
+   "B/L",
+   "container number",
+   "check digit",
+   "near key"
+  ],
+  "body": "- **Bill of lading (B/L):** the transport document of a shipment; one B/L covers one or more containers.\n- **Container number:** a 4-letter owner code, a 6-digit serial and a check digit (11 characters). A billed number that matches one of our containers on the same B/L in every character but the last is paired with it as a **near key**; the class then shows the difference in `container_no`."
+ },
+ {
+  "key": "concept_value_map",
+  "display_name": "Value map",
+  "description": "Approved translations from a carrier's wording or code to our charge item or code.",
+  "synonyms": [
+   "value map",
+   "mapping",
+   "carrier wording",
+   "charge wording",
+   "translation"
+  ],
+  "body": "Each carrier names charges in its own words and language. The value map (`poc_workspace.sbx_cihan_giray_oner_logistics.value_map`) says, per carrier, which charge item each approved wording means (map type CHARGE), and which standard container type each code means (map type CONTAINER_TYPE). A wording or code without an entry stays unmapped and becomes a class of its own; the verdict for it is a new value mapping only when it means exactly one of our items or codes.\n\n## Approved mappings\n| Carrier | Type | Carrier wording or code | Our item or code |\n|---|---|---|---|\n| ANATOLIA | charge | DEMURRAGE | DEM |\n| ANATOLIA | charge | DETENTION | DET |\n| ANATOLIA | charge | DOCUMENTATION FEE | DOF |\n| ANATOLIA | charge | ETS SURCHARGE | ETS |\n| ANATOLIA | charge | OCEAN FREIGHT | BOF |\n| ANATOLIA | charge | TERMINAL HANDLING CHARGE | THC |\n| BLUEMERIDIAN | charge | DEMURRAGE | DEM |\n| BLUEMERIDIAN | charge | DETENTION | DET |\n| BLUEMERIDIAN | charge | DOCUMENTATION FEE | DOF |\n| BLUEMERIDIAN | charge | EMISSIONS SURCHARGE (EU ETS) | ETS |\n| BLUEMERIDIAN | charge | FRET MARITIME / OCEAN FREIGHT | BOF |\n| BLUEMERIDIAN | charge | ISPS SECURITY FEE | ISPS |\n| BLUEMERIDIAN | charge | TERMINAL HANDLING | THC |\n| RHEIN | charge | BUNKER ADJUSTMENT FACTOR | BAF |\n| RHEIN | charge | DEMURRAGE | DEM |\n| RHEIN | charge | DETENTION | DET |\n| RHEIN | charge | DOKUMENTENGEBUEHR | DOF |\n| RHEIN | charge | EU ETS ZUSCHLAG | ETS |\n| RHEIN | charge | ISPS-GEBUEHR | ISPS |\n| RHEIN | charge | PORT CONGESTION SURCHARGE | PCS |\n| RHEIN | charge | SEEFRACHT / OCEAN FREIGHT | BOF |\n| RHEIN | charge | THC DESTINATION | THC |"
+ },
+ {
+  "key": "concept_contract",
+  "display_name": "Service contract and minimum quantity",
+  "description": "The agreement with each carrier: rates, free time, surcharges, invoicing rules and the volume commitment.",
+  "synonyms": [
+   "service contract",
+   "contract",
+   "MQC",
+   "minimum quantity commitment",
+   "liquidated damages",
+   "tariff"
+  ],
+  "body": "Each carrier has a Carrier Schedule under the shipper's master service contract: port pair, minimum quantity commitment (MQC, in FEU, with liquidated damages for a shortfall), ocean freight, surcharges, local charges, free time and daily rates by container type, plus the carrier's special clauses. The contract prevails over the carrier's published tariff. The approved terms are in `poc_workspace.sbx_cihan_giray_oner_logistics.contract_terms`."
+ },
+ {
+  "key": "concept_invoicing",
+  "display_name": "Invoicing within 30 days",
+  "description": "Demurrage and detention must be invoiced within 30 calendar days after the charge last accrued.",
+  "synonyms": [
+   "30 days",
+   "late invoice",
+   "invoice deadline",
+   "invoicing rule",
+   "timeliness"
+  ],
+  "body": "The contract (clause 11.2), in line with the US maritime regulator's billing rule, requires demurrage and detention to be invoiced within 30 calendar days after the charge last accrued; charges invoiced later are not payable. The comparison checks it on every demurrage and detention line (`field_name = 'invoice_within_30_days'`)."
+ },
+ {
+  "key": "concept_quality",
+  "display_name": "Invoice reading and quality check",
+  "description": "How invoices are read (PDF, scan, XML) and how each is checked against its printed total.",
+  "synonyms": [
+   "parse",
+   "scan",
+   "OCR",
+   "e-invoice",
+   "XML",
+   "quality check",
+   "printed total"
+  ],
+  "body": "Invoices arrive as PDFs, scans or XML e-invoices. PDFs and scans are read with a document parser (OCR for scans); XML is read without AI. Every invoice is checked: its lines must add up to the total it prints, per currency (`poc_workspace.sbx_cihan_giray_oner_logistics.gold_invoice_check`). A failed check sends the file to a person before its lines are trusted."
+ },
+ {
+  "key": "KB-O01",
+  "display_name": "Container numbers sent without the check digit",
+  "description": "The carrier prints the 4-letter owner code and the 6-digit serial but drops the ISO 6346 check digit, so the number is one character shorter than ours.",
+  "synonyms": [
+   "KB-O01",
+   "container_no"
+  ],
+  "body": "**Known cause** (KB-O01), approved. Action when it explains a class: **accept the charge**.\n\n## What happens\n\nThe carrier prints the 4-letter owner code and the 6-digit serial but drops the ISO 6346 check digit, so the number is one character shorter than ours.\n\n## Where it applies\n\nScope: carrier **ANATOLIA**, any charge item, field **container_no**.\n\n## Values it covers\n\nThe billed value matches `^[A-Z]{4}[0-9]{6}$` and the expected value matches `^[A-Z]{4}[0-9]{7}$`, each in full.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE carrier_id = 'ANATOLIA'\n  AND field_name = 'container_no'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O02",
+  "display_name": "Demurrage waived during port congestion at Rotterdam",
+  "description": "The carrier announced that containers discharged on 17-18 October 2026 at Rotterdam are not charged demurrage because of terminal congestion.",
+  "synonyms": [
+   "KB-O02",
+   "DEM",
+   "EXPECTED_ONLY"
+  ],
+  "body": "**Known cause** (KB-O02), approved. Action when it explains a class: **accept the charge**.\n\n## What happens\n\nThe carrier announced that containers discharged on 17-18 October 2026 at Rotterdam are not charged demurrage because of terminal congestion.\n\n## Where it applies\n\nScope: carrier **BLUEMERIDIAN**, charge item **DEM**, category **EXPECTED_ONLY**.\n\n## Records it covers\n\nCharges where `discharge_date` is between 2026-10-17 and 2026-10-18.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE carrier_id = 'BLUEMERIDIAN'\n  AND array_contains(items, 'DEM')\n  AND category = 'EXPECTED_ONLY'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O03",
+  "display_name": "Corrected invoice repeats terminal handling lines",
+  "description": "A correction section re-issues terminal handling lines that were already billed on the same invoice; the repeated lines are identical copies.",
+  "synonyms": [
+   "KB-O03",
+   "THC",
+   "DUPLICATE"
+  ],
+  "body": "**Known cause** (KB-O03), approved. Action when it explains a class: **dispute the charge with the carrier**.\n\n## What happens\n\nA correction section re-issues terminal handling lines that were already billed on the same invoice; the repeated lines are identical copies.\n\n## Where it applies\n\nScope: carrier **ANATOLIA**, charge item **THC**, category **DUPLICATE**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE carrier_id = 'ANATOLIA'\n  AND array_contains(items, 'THC')\n  AND category = 'DUPLICATE'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O04",
+  "display_name": "Day of discharge counts as day one of free time",
+  "description": "Under the contract (Schedule A, clause A.6) the day of discharge counts as the first day, so the carrier's demurrage days are one more than a count from the day after discharge.",
+  "synonyms": [
+   "KB-O04",
+   "DEM",
+   "days"
+  ],
+  "body": "**Known cause** (KB-O04), approved. Action when it explains a class: **accept the charge**.\n\n## What happens\n\nUnder the contract (Schedule A, clause A.6) the day of discharge counts as the first day, so the carrier's demurrage days are one more than a count from the day after discharge.\n\n## Where it applies\n\nScope: carrier **ANATOLIA**, charge item **DEM**, field **days**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE carrier_id = 'ANATOLIA'\n  AND array_contains(items, 'DEM')\n  AND field_name = 'days'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O05",
+  "display_name": "Public tariff free time applied instead of contract free time",
+  "description": "The carrier applies the 5 free days of its public tariff, while the contract (Schedule B) grants 7 days of demurrage free time; the tariff applies only where the contract is silent (clause 13).",
+  "synonyms": [
+   "KB-O05",
+   "DEM",
+   "days"
+  ],
+  "body": "**Known cause** (KB-O05), approved. Action when it explains a class: **dispute the charge with the carrier**.\n\n## What happens\n\nThe carrier applies the 5 free days of its public tariff, while the contract (Schedule B) grants 7 days of demurrage free time; the tariff applies only where the contract is silent (clause 13).\n\n## Where it applies\n\nScope: carrier **RHEIN**, charge item **DEM**, field **days**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE carrier_id = 'RHEIN'\n  AND array_contains(items, 'DEM')\n  AND field_name = 'days'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O06",
+  "display_name": "Tiered demurrage rate after the tenth chargeable day",
+  "description": "The contract (Schedule C, clause C.6) sets a higher daily demurrage rate from chargeable day 11; the invoice shows the average daily rate.",
+  "synonyms": [
+   "KB-O06",
+   "DEM",
+   "rate"
+  ],
+  "body": "**Known cause** (KB-O06), approved. Action when it explains a class: **accept the charge**.\n\n## What happens\n\nThe contract (Schedule C, clause C.6) sets a higher daily demurrage rate from chargeable day 11; the invoice shows the average daily rate.\n\n## Where it applies\n\nScope: carrier **BLUEMERIDIAN**, charge item **DEM**, field **rate**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE carrier_id = 'BLUEMERIDIAN'\n  AND array_contains(items, 'DEM')\n  AND field_name = 'rate'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O07",
+  "display_name": "Terminal handling billed at the superseded rate",
+  "description": "The carrier keeps billing the terminal handling rate valid until 30 June 2026 after the new rate's valid-from date.",
+  "synonyms": [
+   "KB-O07",
+   "THC",
+   "rate"
+  ],
+  "body": "**Known cause** (KB-O07), approved. Action when it explains a class: **dispute the charge with the carrier**.\n\n## What happens\n\nThe carrier keeps billing the terminal handling rate valid until 30 June 2026 after the new rate's valid-from date.\n\n## Where it applies\n\nScope: carrier **BLUEMERIDIAN**, charge item **THC**, field **rate**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE carrier_id = 'BLUEMERIDIAN'\n  AND array_contains(items, 'THC')\n  AND field_name = 'rate'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O08",
+  "display_name": "Detention or demurrage invoiced later than 30 days",
+  "description": "The contract (clause 11.2) and the US maritime regulator's billing rule require demurrage and detention to be invoiced within 30 calendar days after the charge last accrued.",
+  "synonyms": [
+   "KB-O08",
+   "invoice_within_30_days"
+  ],
+  "body": "**Known cause** (KB-O08), approved. Action when it explains a class: **dispute the charge with the carrier**.\n\n## What happens\n\nThe contract (clause 11.2) and the US maritime regulator's billing rule require demurrage and detention to be invoiced within 30 calendar days after the charge last accrued.\n\n## Where it applies\n\nScope: any carrier, any charge item, field **invoice_within_30_days**.\n\n## Values it covers\n\nThe billed value matches `^N$` and the expected value matches `^Y$`, each in full.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE field_name = 'invoice_within_30_days'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O10",
+  "display_name": "Peak season surcharge from 15 November",
+  "description": "A peak season surcharge applies to containers discharged from 15 November to 15 January.",
+  "synonyms": [
+   "KB-O10",
+   "PSS",
+   "BILLED_ONLY"
+  ],
+  "body": "**Known cause** (KB-O10), approved. Action when it explains a class: **accept the charge**.\n\n## What happens\n\nA peak season surcharge applies to containers discharged from 15 November to 15 January.\n\n## Where it applies\n\nScope: carrier **ANATOLIA**, charge item **PSS**, category **BILLED_ONLY**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE carrier_id = 'ANATOLIA'\n  AND array_contains(items, 'PSS')\n  AND category = 'BILLED_ONLY'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O11",
+  "display_name": "Extra detention free time for reefer containers",
+  "description": "Reefer containers get 4 extra detention free days.",
+  "synonyms": [
+   "KB-O11",
+   "DET",
+   "days"
+  ],
+  "body": "**Known cause** (KB-O11), approved. Action when it explains a class: **accept the charge**.\n\n## What happens\n\nReefer containers get 4 extra detention free days.\n\n## Where it applies\n\nScope: any carrier, charge item **DET**, field **days**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE array_contains(items, 'DET')\n  AND field_name = 'days'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O12",
+  "display_name": "How detention is counted",
+  "description": "Detention runs from the full container's gate-out until the empty container is returned to the depot.",
+  "synonyms": [
+   "KB-O12",
+   "DET"
+  ],
+  "body": "**Known cause** (KB-O12), approved. Action when it explains a class: **accept the charge**.\n\n## What happens\n\nDetention runs from the full container's gate-out until the empty container is returned to the depot.\n\n## Where it applies\n\nScope: any carrier, charge item **DET**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE array_contains(items, 'DET')\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O13",
+  "display_name": "Bunker surcharge revised every quarter",
+  "description": "The bunker adjustment factor is revised each quarter in line with the fuel index.",
+  "synonyms": [
+   "KB-O13",
+   "BAF",
+   "rate"
+  ],
+  "body": "**Known cause** (KB-O13), approved. Action when it explains a class: **accept the charge**.\n\n## What happens\n\nThe bunker adjustment factor is revised each quarter in line with the fuel index.\n\n## Where it applies\n\nScope: any carrier, charge item **BAF**, field **rate**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE array_contains(items, 'BAF')\n  AND field_name = 'rate'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O14",
+  "display_name": "Port congestion surcharge at Antwerp agreed for Q4",
+  "description": "A port congestion surcharge of EUR 60 per container at Antwerp was agreed in writing for Q4 2026.",
+  "synonyms": [
+   "KB-O14",
+   "PCS",
+   "BILLED_ONLY"
+  ],
+  "body": "**Known cause** (KB-O14), approved. Action when it explains a class: **accept the charge**.\n\n## What happens\n\nA port congestion surcharge of EUR 60 per container at Antwerp was agreed in writing for Q4 2026.\n\n## Where it applies\n\nScope: carrier **ANATOLIA**, charge item **PCS**, category **BILLED_ONLY**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE carrier_id = 'ANATOLIA'\n  AND array_contains(items, 'PCS')\n  AND category = 'BILLED_ONLY'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O15",
+  "display_name": "Low sulphur surcharge included in BAF",
+  "description": "Under the contracts the low sulphur surcharge is part of the bunker adjustment factor and is never billed separately.",
+  "synonyms": [
+   "KB-O15",
+   "LSS"
+  ],
+  "body": "**Known cause** (KB-O15), approved. Action when it explains a class: **dispute the charge with the carrier**.\n\n## What happens\n\nUnder the contracts the low sulphur surcharge is part of the bunker adjustment factor and is never billed separately.\n\n## Where it applies\n\nScope: any carrier, charge item **LSS**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE array_contains(items, 'LSS')\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ },
+ {
+  "key": "KB-O16",
+  "display_name": "EU ETS surcharge revised each quarter",
+  "description": "Carriers revise the EU emissions surcharge each quarter; the rate follows the date of discharge.",
+  "synonyms": [
+   "KB-O16",
+   "ETS",
+   "rate"
+  ],
+  "body": "**Known cause** (KB-O16), approved. Action when it explains a class: **accept the charge**.\n\n## What happens\n\nCarriers revise the EU emissions surcharge each quarter; the rate follows the date of discharge.\n\n## Where it applies\n\nScope: any carrier, charge item **ETS**, field **rate**.\n\n## How to use it\n\nA note without a rule: cite it only when the class's records show what it says, not because the title or the charge item looks similar.\n\n## Classes it may explain\n\n```sql\nSELECT class_label, finding_count, matched_count, amount_at_stake, sample_value_pairs\nFROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes\nWHERE array_contains(items, 'ETS')\n  AND field_name = 'rate'\n```\n\nRelated: [How a carrier invoice is audited] and the concept Pages for the terms it uses."
+ }
+]

@@ -1,0 +1,70 @@
+# Runs ONE agent design over the classes a pinned judge run left unexplained (src/agents/run.py).
+# Measured runs: one design per run, never side by side, each in its own billing hour.
+# Start by hand: databricks bundle run logistics_agents_job --params design=native,judge_run_id=JUDGE-...
+# native is the default design (decided 2026-11-30). The review app starts design=genie with one class_id and
+# second_opinion=yes when the auditor asks Genie for a second opinion on a class the native agent left open.
+resources:
+  jobs:
+    logistics_agents_job:
+      name: logistics_agents_job
+      max_concurrent_runs: 1
+      queue:
+        enabled: true             # a second-opinion request waits for a running one
+      parameters:
+        - name: design            # native (default), langchain, or genie (the Genie Agent)
+          default: native
+        - name: judge_run_id      # the judge run the agents start from (judge_verdicts.run_id)
+          default: ""
+        - name: limit             # 0: every leftover class; N: the N largest (a smoke test)
+          default: "0"
+        - name: proposals         # yes: proposals go to the review table; no: a smoke test
+          default: "yes"
+        - name: class_id          # empty: every class left open; one class_id: only that class
+          default: ""
+        - name: second_opinion    # genie only: yes = asked from the review app (run id AGENT-GENIE-2ND-...)
+          default: "no"
+        - name: endpoint          # native/langchain: the chat model (a smaller model = a model comparison run)
+          default: databricks-claude-sonnet-5-5
+        - name: genie_one         # native/langchain: yes = an eighth tool, ask_genie_one (the hybrid design)
+          default: "no"
+        - name: research          # yes = after the agent, a background step: the classes it left UNEXPLAINED again,
+          default: "no"           # with ask_genie_one (DESIGN.md 8); no = the agent alone (measured runs)
+      tasks:
+        - task_key: agent
+          spark_python_task:
+            python_file: ../src/agents/run.py
+            parameters:
+              - "{{job.parameters.design}}"
+              - "{{job.parameters.judge_run_id}}"
+              - "--limit={{job.parameters.limit}}"
+              - "--proposals={{job.parameters.proposals}}"
+              - "--class-id={{job.parameters.class_id}}"
+              - "--second-opinion={{job.parameters.second_opinion}}"
+              - "--endpoint={{job.parameters.endpoint}}"
+              - "--genie-one={{job.parameters.genie_one}}"
+          environment_key: agents
+
+        - task_key: research      # background: Genie One only for what the agent could not explain
+          depends_on: [{task_key: agent}]
+          spark_python_task:
+            python_file: ../src/agents/run.py
+            parameters:
+              - "{{job.parameters.design}}"
+              - "{{job.parameters.judge_run_id}}"
+              - "--proposals={{job.parameters.proposals}}"
+              - "--endpoint={{job.parameters.endpoint}}"
+              - "--after-run={{tasks.agent.values.run_id}}"
+              - "--research={{job.parameters.research}}"
+          environment_key: agents
+      environments:
+        - environment_key: agents
+          spec:
+            environment_version: "4"
+            dependencies:
+              - openai>=1.60,<4
+              - langchain==1.4.4
+              - langchain-core==1.6.9
+              - langchain-openai==1.7.0
+              - langgraph==1.2.14
+      tags:
+        project: logistics_case
