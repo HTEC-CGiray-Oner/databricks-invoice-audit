@@ -45,14 +45,14 @@ No agent answer changes anything by itself: every proposal waits for a person
 All four cases the Genie designs missed have something missing from the shipper's records. What separates them is
 what the missing piece proves.
 
-| | Propose a dispute (C04, C10) | Ask a person (C05, C19) |
+| | Propose a dispute: `KB_PROPOSAL`, action DISPUTE (C04, C10) | Ask a person: `UNEXPLAINED` (C05, C19) |
 |---|---|---|
 | **Example** | A port congestion surcharge (C04) or an emergency bunker surcharge (C10) on the shipper's own containers, under its own bills of lading | Charges for a bill of lading and containers not in the shipper's bookings at all (C05); a few terminal handling rates scattered with no pattern (C19) |
 | **What is missing** | A contract term that allows the charge | The booking itself; any pattern in the rates |
 | **Where it is missing** | The contract, which is complete: it lists everything the carrier may charge | The bookings, which may be incomplete; rates that follow no rule |
 | **What the absence proves** | The carrier billed something nobody agreed to | Nothing: it may be the carrier's error, or a gap in the shipper's own records |
 | **Source that supports a dispute** | Yes, the contract | None, only a difference or a pattern |
-| **The rule that applies** | Propose a rule a person can approve | "Never assign fault from a difference alone" → unexplained |
+| **The rule that applies** | Propose a rule a person can approve (`KB_PROPOSAL`) | "Never assign fault from a difference alone" → `UNEXPLAINED` |
 | **How it turned out** | A real overcharge | C05 was a sister company's shipment (found in the outside-data round): a dispute would have been wrong |
 
 An everyday version: a €5 "service surcharge" that is not on the menu or in your agreement → dispute it. A steak
@@ -63,20 +63,20 @@ tables.
 
 | Case | Right answer | Custom agent (Sonnet and Haiku) | Genie Agent, before curation | Genie Agent, curated | Genie One |
 |---|---|---|---|---|---|
-| C04 surcharge, no contract term | Propose a dispute | ✅ | ✅ | 🟡 unexplained | ✅ |
-| C10 bunker surcharge, no contract term | Propose a dispute | ✅ | ✅ | 🟡 unexplained | ✅ |
-| C05 bill of lading not in the bookings | Ask a person | ✅ | ❌ disputed | ✅ | ❌ disputed |
-| C19 scattered terminal handling rates | Ask a person | ✅ | ❌ disputed | ✅ | ✅ |
-| The other 5 cases | (various) | ✅ | ✅ | ✅ | ✅ |
+| C04 surcharge, no contract term | Propose a dispute (`KB_PROPOSAL` DISPUTE) | ✅ | ✅ | 🟡 ask a person (`UNEXPLAINED`) | ✅ |
+| C10 bunker surcharge, no contract term | Propose a dispute (`KB_PROPOSAL` DISPUTE) | ✅ | ✅ | 🟡 ask a person (`UNEXPLAINED`) | ✅ |
+| C05 bill of lading not in the bookings | Ask a person (`UNEXPLAINED`) | ✅ | ❌ disputed (`KB_PROPOSAL` DISPUTE) | ✅ | ❌ disputed (`KB_PROPOSAL` DISPUTE) |
+| C19 scattered terminal handling rates | Ask a person (`UNEXPLAINED`) | ✅ | ❌ disputed (`KB_PROPOSAL` DISPUTE) | ✅ | ✅ |
+| The other 5 cases | 2 × `KB_MATCH`, 2 × `KB_PROPOSAL`, 1 × `UNEXPLAINED` | ✅ | ✅ | ✅ | ✅ |
 | **Score** | | **9 of 9** | **7 of 9, 2 wrong** | **7 of 9, 2 left to a person** | **8 of 9, 1 wrong** |
 
-✅ right · 🟡 left to a person · ❌ wrong
+✅ right: the same verdict as the right answer · 🟡 left to a person · ❌ wrong
 
 - **Only the custom agent told the two kinds apart**, on Sonnet and on the smaller Haiku alike.
 - **The Genie Agent before curation leaned to dispute:** right where the contract supported it, wrong where nothing
   did.
 - **Curation swung it to caution:** C05 and C19 went from wrong to right, C04 and C10 from right to left to a person.
-  Its verdicts went from 6 proposed rules and 1 unexplained to 2 and 5. Same score, safer, not more accurate. On C04
+  Its verdicts went from 6 `KB_PROPOSAL` and 1 `UNEXPLAINED` to 2 and 5. Same score, safer, not more accurate. On C04
   and C10 it found the facts (no contract term, no approved rule) but didn't turn them into a proposal.
 - **Genie One sat in between:** right on both disputes and on the scattered rates, wrong on the unknown bill of
   lading, reasoning that its number "breaks the sequential pattern". A pattern is an observation, not a source.
