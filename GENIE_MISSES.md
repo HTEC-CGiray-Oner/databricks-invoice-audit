@@ -110,14 +110,3 @@ as wrong. But the conditions favoured the custom agent: like giving two candidat
 written for one of them and only that one got the case file on the desk. So the scores show which setup suits a
 fixed decision task, not which product is better. The full list of setup differences is in
 [Reading the comparison fairly](RESULTS.md#reading-the-comparison-fairly).
-
-## How to tell the causes apart
-
-Not run; each would answer one question:
-
-| Test | If the Genie designs improve, the cause was… |
-|---|---|
-| Rerun the curated Genie Agent 3 times, unchanged | (measures chance) |
-| Add the explicit rule ("missing from the complete contract → propose; missing booking → unexplained") to every design | the prompt |
-| Paste the case evidence into the Genie question, as the custom agent gets it | the delivery of evidence |
-| Make the custom agent query its evidence instead (if it gets worse) | the delivery of evidence |
