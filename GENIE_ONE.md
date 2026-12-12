@@ -43,6 +43,8 @@ The first task passes its run id on as a task value. The full job is in
 
 ## Things to know
 
+- **Where it missed in the audit.** On its own it disputed a bill of lading the shipper had no record of, from a
+  pattern rather than a source. Case by case, with the Genie Agent's misses: [GENIE_MISSES.md](GENIE_MISSES.md).
 - **Memory carries across conversations.** A new conversation per question is not a clean slate: Genie One keeps a
   per-user personalization memory. In one test it recalled an answer from an hour earlier and repeated it. Delete the
   Genie One history before measured runs; conversations an agent has with a Genie Agent also appear in that history.

@@ -88,6 +88,9 @@ So the gap says less about the Genie products than the scores alone suggest:
 - **The run times aren't like for like:** the custom agent ran four cases at a time, the Genie designs one at a time.
   Compare the time per case.
 
+The misses case by case, what separates a supported dispute from one with no source, and how curation changed
+the Genie Agent's answers: [GENIE_MISSES.md](GENIE_MISSES.md).
+
 ## 3. When the answer is outside the curated data
 
 Three causes were given evidence that only exists outside the audit's tables: a sister company's bookings table, an

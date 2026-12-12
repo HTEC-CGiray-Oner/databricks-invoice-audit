@@ -15,6 +15,7 @@ All data is simulated: three fictional carriers, seven invoices, one contract an
 | Read | For |
 |---|---|
 | [RESULTS.md](RESULTS.md) | the measured results on one page: each design's score, time and DBU, and the learning loop |
+| [GENIE_MISSES.md](GENIE_MISSES.md) | where the Genie designs missed, case by case, and why: the setup more than the model |
 | [GENIE_ONE.md](GENIE_ONE.md) | calling Genie One from an agent: what worked, what to watch for, the API, where context belongs |
 | [DESIGN.md](DESIGN.md) | how it is built: sources, pipeline steps, judge, agent designs, learning loop (sections 7 and 8) |
 | [SETUP.md](SETUP.md) | building it in your own workspace, step by step |
