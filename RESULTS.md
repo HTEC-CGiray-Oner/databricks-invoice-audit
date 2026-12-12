@@ -20,20 +20,73 @@ right, and leaves 9 open for the agents.
 
 The same 9 open classes, one design per billing hour.
 
-| Design | Run | Right | Wrong | Time | DBU |
-|---|---|---|---|---|---|
-| Custom agent (Claude Sonnet, 7 SQL tools) | `AGENT-NATIVE-20261130-062605` | 9 of 9 | 0 | 60 s | 10.71 |
-| The same, built with LangChain | `AGENT-LANGCHAIN-20261130-070118` | 9 of 9 | 0 | 56 s | 10.71 |
-| The same, on Claude Haiku 4.5 | `AGENT-NATIVE-20261204-134835` | 9 of 9 | 0 | 89 s | 9.80 |
-| Genie Agent, before curation | `AGENT-GENIE-20261130-080042` | 7 of 9 | 2 | 482 s | 26.78 |
-| Genie Agent, curated | `AGENT-GENIE-20261203-120036` | 7 of 9 | 0 | 487 s | 24.10 |
-| Genie One alone | `AGENT-GENIEONE-20261204-131903` | 8 of 9 | 1 | 823 s | about 14–16 per class |
+| Design | Run | Right | Left to a person | Wrong | Time for the 9 | DBU |
+|---|---|---|---|---|---|---|
+| Custom agent (Claude Sonnet, 7 SQL tools) | `AGENT-NATIVE-20261130-062605` | 9 of 9 | 0 | 0 | 60 s, 4 at a time (~18 s per case) | 10.71 |
+| The same, built with LangChain | `AGENT-LANGCHAIN-20261130-070118` | 9 of 9 | 0 | 0 | 56 s, 4 at a time | 10.71 |
+| The same, on Claude Haiku 4.5 | `AGENT-NATIVE-20261204-134835` | 9 of 9 | 0 | 0 | 89 s, 4 at a time (~29 s per case) | 9.80 |
+| Genie Agent, before curation | `AGENT-GENIE-20261130-080042` | 7 of 9 | 0 | 2 | 482 s, one at a time (~54 s per case) | 26.78 |
+| Genie Agent, curated | `AGENT-GENIE-20261203-120036` | 7 of 9 | 2 | 0 | 487 s, one at a time (~54 s per case) | 24.10 |
+| Genie One alone | `AGENT-GENIEONE-20261204-131903` | 8 of 9 | 0 | 1 | 823 s, one at a time (63–102 s per case) | about 14–16 per class |
+
+For three of the nine cases the expected answer is "unexplained": the evidence doesn't settle them, so a person
+decides. *Right* includes those.
 
 - **The design carries the accuracy, not the model:** the smaller Haiku model also got 9 of 9, with about 1.8 times
   the calls and tokens. One run, so not proof that any small model is enough.
 - **Curation made the Genie Agent safer, not more accurate:** its two wrong rules became cases left to a person. See
   [How the Genie Agent was curated](README.md#how-the-genie-agent-was-curated).
 - **Genie One's DBU** is an upper range: the billing hours also held short test calls.
+- **Before reading the gap between the custom agent and the Genie designs,** see
+  [Reading the comparison fairly](#reading-the-comparison-fairly): the setup favoured the custom agent.
+
+### Reading the comparison fairly
+
+All designs got the same rules. The custom agent's system prompt ([src/agents/prompt.md](src/agents/prompt.md), 55
+lines) and the Genie Agent's instructions ([src/agents/genie_instructions.md](src/agents/genie_instructions.md), 40
+lines) share the same constraints, investigation steps and four verdicts. Genie One got the Genie Agent's instructions
+followed by the same case question. Two of the shared rules matter most for the results:
+
+> - Never assign fault from a difference alone. Incomplete data on the shipper's side (for example a missing
+>   container event) is a reason for UNEXPLAINED, not for a dispute.
+> - A few scattered lines with unrelated values and nothing else: UNEXPLAINED.
+
+Each Genie case started with this question, after the instructions ([src/agents/genie.py](src/agents/genie.py)):
+
+```text
+Class {class_id} ({class_label}): {finding_count} lines. The judge (run {judge_run_id}) left it unexplained;
+it said: {judge}.
+Research this class and give one verdict for it, ending with the verdict as one JSON object on its own line.
+```
+
+The rules were the same, but the setup was not neutral, and it favoured the custom agent:
+
+| | Custom agent | Genie Agent | Genie One |
+|---|---|---|---|
+| Case evidence | handed over in the prompt: the case, the judge's view, rule candidates, sample lines | in a table it has to query (`class_evidence`) | the same table, if it finds it |
+| Tools | 7 read-only SQL tools, 12 calls at most | the same 7 as trusted functions (after curation), plus its own SQL | its own choice across the workspace |
+| Answer checks ([verdict.py](src/agents/verdict.py)) | during the run: an invalid answer goes back, up to 2 retries | the same checks, after the run, no retry | the same checks, after the run, no retry |
+| Model | Claude Sonnet, chosen for the task | Genie's own | Genie One's default at the time |
+| Who shaped the prompt | written for it first | adapted from it | adapted from it, written for a Genie Agent |
+| Cases at a time | 4 | 1 | 1 |
+
+So the gap says less about the Genie products than the scores alone suggest:
+
+- **The prompt was written for the custom agent first** and adapted for Genie. A prompt written for Genie from the
+  start might score differently.
+- **The answer key encodes one audit policy.** All three wrong Genie answers were disputes on cases the key sends to
+  a person: twice a bill of lading the shipper had no record of (once from each Genie design), and once terminal
+  handling rates scattered with no pattern. The key and the instructions say missing data on the shipper's side goes
+  to a person. Genie One reasoned that the bill of lading number "breaks the sequential pattern" and disputed it.
+  That breaks the stated rule, but a different auditor could defend the dispute.
+- **The curated Genie Agent's two "left to a person" cases** were surcharges with no contract basis. It found the
+  facts (no contract term, no approved rule) but didn't turn them into a proposed dispute: cautious rather than wrong.
+- **One run per design** in this round. Later rounds showed Genie One varying between 8 and 5 of 9 with the same
+  prompt, so a single run is a sample, not a rate.
+- **Genie is built for questions, not for verdicts in a fixed JSON format.** The task asked for something closer to
+  what a custom agent is designed for.
+- **The run times aren't like for like:** the custom agent ran four cases at a time, the Genie designs one at a time.
+  Compare the time per case.
 
 ## 3. When the answer is outside the curated data
 

@@ -32,6 +32,10 @@ The judge settles what approved rules explain; the agents work on the rest. All 
 | Hybrid | the custom agent with an eighth tool, `ask_genie_one` (`run.py --genie-one yes`) | its tools, plus whatever Genie One finds | 8 to 9 of 9 on outside data; answers wait 3–4 min on Genie One |
 | Background | two tasks of one job: the custom agent alone, then a research task with `ask_genie_one` for what it left unexplained (`research=yes`) | the same as the hybrid, only where needed | 20 of 22 over two runs, answers in about 1 min |
 
+The setup favoured the custom agent: its prompt was written first, it got the case evidence up front, and its answer
+checks ran with retries. [Reading the comparison fairly](RESULTS.md#reading-the-comparison-fairly) sets out what each
+design was given and why the gap may be smaller than the scores suggest.
+
 Two lessons carried through every design: rules that matter are enforced in code, not only in the prompt
 ([verdict.py](src/agents/verdict.py) and the check in [run.py](src/agents/run.py)), and every rule or source an agent
 proposes waits for a person's approval before any later run uses it.
