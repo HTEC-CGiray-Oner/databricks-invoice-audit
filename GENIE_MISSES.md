@@ -12,6 +12,23 @@ setup rather than the products. Runs, all on judge run `JUDGE-20261128-051129` (
 | Genie Agent, curated | `AGENT-GENIE-20261203-120036` |
 | Genie One | `AGENT-GENIEONE-20261204-131903` |
 
+## The four answers an agent can give
+
+Every design answers each case with exactly one of four verdicts, defined the same way in
+[prompt.md](src/agents/prompt.md) and [genie_instructions.md](src/agents/genie_instructions.md). This page uses plain
+words for them:
+
+| Verdict | Plain words on this page | Meaning | What happens next |
+|---|---|---|---|
+| `KB_MATCH` | matches an approved rule | An approved knowledge base entry explains the case, and the lines agree with what it says | Nothing new: the existing rule settles it |
+| `VALUE_MAP_PROPOSAL` | maps a word | The carrier's wording or code means one of the shipper's charge items or container types (e.g. STANDGELD = demurrage) | A `VALUE_MAP` proposal; once a person approves it, it joins the value map |
+| `KB_PROPOSAL` | proposes a rule | No entry applies, but the agent found a systematic rule that explains every line of the case. Its `action` says what the rule does: **ACCEPT** (the charge is right as billed) or **DISPUTE** (the carrier must correct it) | A `KB_ENTRY` proposal; once a person approves it, it becomes a `knowledge_base` entry that the judge matches on later runs |
+| `UNEXPLAINED` | ask a person, "I can't tell" | Nothing the agent can see explains the case; it lists what it checked | The case goes to a person |
+
+So **"propose a dispute"** below means `KB_PROPOSAL` with action `DISPUTE`, and **"ask a person"** means `UNEXPLAINED`.
+No agent answer changes anything by itself: every proposal waits for a person
+([src/review/01_proposals.sql](src/review/01_proposals.sql)).
+
 ## How an answer is marked
 
 `data_gen/score.py` compares each answer with the answer key:
