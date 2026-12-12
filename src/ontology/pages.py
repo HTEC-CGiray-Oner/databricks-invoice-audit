@@ -32,7 +32,8 @@ from databricks.sdk import WorkspaceClient
 # serverless jobs run the file without __file__; their working directory is the file's folder
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
 PAGES, IDS, DOMAIN_FILE = (os.path.join(HERE, f) for f in ("pages.json", "page_ids.json", "domain_id.txt"))
-PROFILE, WAREHOUSE = "westeurope-poc", "75c91e4a5d3122e2"
+PROFILE = os.environ.get("DATABRICKS_CONFIG_PROFILE", "westeurope-poc")  # SETUP.md
+WAREHOUSE = os.environ.get("LOGISTICS_WAREHOUSE_ID", "75c91e4a5d3122e2")
 SCHEMA = "poc_workspace.sbx_cihan_giray_oner_logistics"
 DOMAIN = {"display_name": "Ocean Freight Audit",
           "subtitle": "Carrier invoices checked against bookings, container events and service contracts",

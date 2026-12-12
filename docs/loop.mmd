@@ -1,0 +1,12 @@
+flowchart LR
+    IN["New invoices<br/>PDF, scan, XML"] -->|ai_parse_document,<br/>ai_extract, SQL compare| CL["Classes of<br/>differences"]
+    CL --> J{"Judge:<br/>ai_query +<br/>approved rules"}
+    J -->|rule fits| OK["Settled"]
+    J -->|open| N["Task 1:<br/>native agent"]
+    N -->|explained| OK
+    N -->|unexplained| R["Task 2: agent +<br/>ask_genie_one<br/>(code check: must ask<br/>before 'unexplained')"]
+    R -->|found| P["Verdict, proposed<br/>rule or source"]
+    R -->|still unexplained| H["Person"]
+    P --> H
+    H -->|approves in<br/>review app| KB[("Knowledge base,<br/>approved sources,<br/>value map")]
+    KB -.->|next run: views rebuilt,<br/>rules become candidates| IN

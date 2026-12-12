@@ -106,7 +106,7 @@ def main():
     ap.add_argument("judge_run_id")
     ap.add_argument("--class-id", help="only this class")
     ap.add_argument("--proposals", choices=["yes", "no"], default="no")
-    ap.add_argument("--profile", default="westeurope-poc")
+    ap.add_argument("--profile", default=os.environ.get("DATABRICKS_CONFIG_PROFILE", "westeurope-poc"))
     ap.add_argument("--after-run", help="only the classes this native run answered UNEXPLAINED (the variant)")
     a = ap.parse_args()
     run(a.judge_run_id, a.class_id, a.proposals, a.profile, a.after_run)

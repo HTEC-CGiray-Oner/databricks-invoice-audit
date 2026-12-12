@@ -20,7 +20,7 @@ AGENTS_JOB_ID = os.getenv("AGENTS_JOB_ID")
 SECOND = "AGENT-GENIE-2ND-%"  # run ids of second opinions asked from this app
 RESEARCH = "AGENT-NATIVE-RS-%"  # run ids of the background research step (Genie One, DESIGN.md 8)
 DEPLOYED = bool(os.getenv("DATABRICKS_APP_NAME"))
-LOCAL_PROFILE = "westeurope-poc"
+LOCAL_PROFILE = os.getenv("DATABRICKS_CONFIG_PROFILE", "westeurope-poc")
 SETTLED = ("KB_MATCH", "VALUE_MAP_PROPOSAL")  # a judge verdict that settles a class (src/agents/data.py)
 
 

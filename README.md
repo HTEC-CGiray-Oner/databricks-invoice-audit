@@ -8,12 +8,33 @@ background. What a person approves is kept in governed tables and reused on the 
 
 All data is simulated: three fictional carriers, seven invoices, one contract and 22 planted causes with an answer key.
 
+![The audit loop: new invoices, judge, custom agent, Genie One research, a person's approval, and the next run](docs/loop.png)
+
 ## Where to start
 
 | Read | For |
 |---|---|
+| [RESULTS.md](RESULTS.md) | the measured results on one page: each design's score, time and DBU, and the learning loop |
+| [GENIE_ONE.md](GENIE_ONE.md) | calling Genie One from an agent: what worked, what to watch for, the API, where context belongs |
 | [DESIGN.md](DESIGN.md) | how it is built: sources, pipeline steps, judge, agent designs, learning loop (sections 7 and 8) |
+| [SETUP.md](SETUP.md) | building it in your own workspace, step by step |
 | [STATUS.md](STATUS.md) | the lab notebook: every run with its id, score, timing and DBU, in date order |
+
+## The agent designs at a glance
+
+The judge settles what approved rules explain; the agents work on the rest. All designs run on Databricks.
+
+| Design | How it is built | What it can see | Result ([RESULTS.md](RESULTS.md)) |
+|---|---|---|---|
+| Custom agent | Python in a Lakeflow Job task: Claude Sonnet on Model Serving through the Databricks SDK's OpenAI-compatible client, a hand-written loop, 7 read-only SQL tools, at most 12 calls, answers checked in code ([run.py](src/agents/run.py), [designs.py](src/agents/designs.py), [tools.py](src/agents/tools.py), [verdict.py](src/agents/verdict.py)) | the audit's tables, through its tools | 9 of 9 on the audit's own data, 60 s, 10.71 DBU |
+| Genie Agent | a curated Genie space, no agent code ([genie_space.py](src/agents/genie_space.py), [genie.py](src/agents/genie.py)) | the 10 tables and 7 trusted functions it is curated with | 7 of 9, 0 wrong after curation |
+| Genie One alone | the case and the instructions, a new conversation per case ([genie_one.py](src/agents/genie_one.py)) | everything the caller can read, and the Genie Ontology | 8 of 9; on outside data 8 then 5 of 9 with the same prompt |
+| Hybrid | the custom agent with an eighth tool, `ask_genie_one` (`run.py --genie-one yes`) | its tools, plus whatever Genie One finds | 8 to 9 of 9 on outside data; answers wait 3–4 min on Genie One |
+| Background | two tasks of one job: the custom agent alone, then a research task with `ask_genie_one` for what it left unexplained (`research=yes`) | the same as the hybrid, only where needed | 20 of 22 over two runs, answers in about 1 min |
+
+Two lessons carried through every design: rules that matter are enforced in code, not only in the prompt
+([verdict.py](src/agents/verdict.py) and the check in [run.py](src/agents/run.py)), and every rule or source an agent
+proposes waits for a person's approval before any later run uses it.
 
 ## Folder map
 
@@ -28,6 +49,7 @@ All data is simulated: three fictional carriers, seven invoices, one contract an
 | `src/app/` | the review app (Streamlit): approve or reject rules, mappings and sources |
 | `src/ontology/` | the Genie Ontology domain and its Pages, generated from approved rules |
 | `data_gen/` | the simulated data: `generate.py` (invoices, contract, tables, answer key), `outside_sources.py` (data placed outside the audit's tables), `score.py` (scores runs against the answer key) |
+| `docs/` | the loop diagram (Mermaid source `loop.mmd` and `loop.png`) |
 
 `data_gen/out/` (the generated files and answer keys) is not committed; `python data_gen/generate.py` recreates it.
 
@@ -66,10 +88,10 @@ every example query), `create` and `tag` (puts the Agent in the Ontology domain)
 
 ## Running it
 
-Deploy with the Databricks CLI from this folder: `databricks bundle deploy` (dev is the default target), then run
-`logistics_audit_job` and `logistics_agents_job`. The bundle needs a SQL warehouse id in `databricks.yml`
-(`warehouse_id`) and the schema created once by hand (`src/setup/00_schema.sql`). The scripts that create
-the Genie Agent and the Ontology domain write their ids to `genie_space_id.txt` and `domain_id.txt`.
+The bundle deploys the pipeline, the jobs and the review app; the one-time setup (schema, data upload, the shipper's
+tables, the contract approval, the Genie Agent and the Ontology domain) is run by hand. [SETUP.md](SETUP.md) has the
+steps in order. The scripts that create the Genie Agent and the Ontology domain write their ids to
+`genie_space_id.txt` and `domain_id.txt`.
 
 Current state: the workspace objects (jobs, pipeline, app, Genie spaces, warehouse) were removed after the tests;
 the tables and volumes are kept. A new run needs a fresh deploy and a warehouse id.
@@ -77,8 +99,14 @@ the tables and volumes are kept. A new run needs a fresh deploy and a warehouse 
 ## Known follow-ups
 
 - `ask_genie_one` in `src/agents/run.py` calls an internal Genie One route; move it to the documented
-  `POST /api/2.0/genie/one/responses`.
-- Production would run under a service principal with read-only grants on every source Genie One should find.
+  `POST /api/2.0/genie/one/responses` (Beta), with stream recovery, or to the Genie One MCP server (GA). See
+  [GENIE_ONE.md](GENIE_ONE.md#the-api).
+- Production would run under a service principal with OAuth M2M and read-only grants on every source Genie One should
+  find.
+- The catalog and schema are written into the SQL and Python files; making them variables would let the case run in
+  any schema without a find-and-replace.
+- The job that publishes approved rules as Ontology Pages (`logistics_pages_job`) is built but was not run on the
+  rules approved in the tests.
 
 ## License
 

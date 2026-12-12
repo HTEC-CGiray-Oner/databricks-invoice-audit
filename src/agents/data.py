@@ -13,8 +13,9 @@ from databricks.sdk import WorkspaceClient
 from databricks.sdk.service.sql import StatementParameterListItem
 
 SCHEMA = "poc_workspace.sbx_cihan_giray_oner_logistics"
-WAREHOUSE = "75c91e4a5d3122e2"
-PROFILE = "westeurope-poc"
+# Set LOGISTICS_WAREHOUSE_ID and DATABRICKS_CONFIG_PROFILE to run elsewhere (SETUP.md); the defaults are the original workspace's.
+WAREHOUSE = os.environ.get("LOGISTICS_WAREHOUSE_ID", "75c91e4a5d3122e2")
+PROFILE = os.environ.get("DATABRICKS_CONFIG_PROFILE", "westeurope-poc")
 IN_JOB = bool(os.environ.get("DATABRICKS_RUNTIME_VERSION"))
 #: A judge verdict that settles a class; any other leaves it to the agents.
 SETTLED = ("KB_MATCH", "VALUE_MAP_PROPOSAL")

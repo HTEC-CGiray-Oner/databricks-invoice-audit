@@ -8,9 +8,9 @@ import os
 from databricks.sdk import WorkspaceClient
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-w = WorkspaceClient(profile="westeurope-poc")
+w = WorkspaceClient(profile=os.environ.get("DATABRICKS_CONFIG_PROFILE", "westeurope-poc"))
 r = w.statement_execution.execute_statement(
-    warehouse_id="75c91e4a5d3122e2", wait_timeout="50s",
+    warehouse_id=os.environ.get("LOGISTICS_WAREHOUSE_ID", "75c91e4a5d3122e2"), wait_timeout="50s",
     statement="SELECT class_label, category, carrier_id, item, field_name, expected_value, billed_value, wording, "
               "finding_count, amount_at_stake FROM poc_workspace.sbx_cihan_giray_oner_logistics.gold_difference_classes")
 cols = [c.name for c in r.manifest.schema.columns]
